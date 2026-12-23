@@ -114,6 +114,38 @@ test('reviews a JPEG, edits and saves, then reopens the corrected product', asyn
   expect(native.remove).toHaveBeenCalledWith(scan.id);
   expect(screenText()).toContain('Try a sample invoice');
 });
+test('a saved purchase is searchable and editable after an offline restart', async () => {
+  native.importInvoice.mockResolvedValue(scan);
+  await press('Upload invoice');
+  await press('Save purchase');
+  const saved = native.save.mock.calls[0][1];
+  await act(async () => tree.unmount());
+  native.library.mockResolvedValueOnce({
+    root: 'file:///local/',
+    records: [saved],
+  });
+  await act(async () => {
+    tree = create(<App />);
+  });
+
+  const search = tree.root.find(
+    node =>
+      node.props.accessibilityLabel === 'Search purchases' &&
+      typeof node.props.onChangeText === 'function',
+  );
+  await act(async () => search.props.onChangeText('unrelated'));
+  expect(screenText()).toContain('No matching purchases');
+  await act(async () => search.props.onChangeText('charger'));
+  await press('Test Shop');
+  await editProductName('Travel charger');
+  await press('Save changes');
+  expect(screenText()).toContain('Travel charger');
+  expect(native.save).toHaveBeenLastCalledWith(
+    scan.id,
+    expect.stringContaining('Travel charger'),
+  );
+  expect(native.importInvoice).toHaveBeenCalledTimes(1);
+});
 test('a scan with no recognized text can be completed and saved offline', async () => {
   native.importInvoice.mockResolvedValue({ ...scan, pages: [[]] });
   await press('Upload invoice');

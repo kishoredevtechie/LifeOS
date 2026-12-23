@@ -2,6 +2,12 @@
 
 LifeOS is a React Native app for tracking purchases and warranties on Android and iOS.
 
+## Offline first
+
+After installation, everyday tasks must work without internet access, including on first launch. You can scan a local invoice, correct details, save purchases, reopen them after restarting the app, search and check warranty dates offline.
+
+Use the internet only when an action needs a remote resource. For example, a file stored only in iCloud or Google Drive may need to be downloaded first. If the connection drops, the app should explain which step needs internet, preserve your local work and let you retry later. Other features must remain available.
+
 ## Zero-cost requirement
 
 Every LifeOS feature must work without paid APIs, token purchases, subscriptions, paid hosting or services that start billing after a free quota. This applies to the developer and the person using the app. Prefer on-device processing and local storage for new features.
