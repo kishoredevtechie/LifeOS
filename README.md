@@ -2,6 +2,12 @@
 
 LifeOS is a React Native app for tracking purchases and warranties on Android and iOS.
 
+## Zero-cost requirement
+
+Every LifeOS feature must work without paid APIs, token purchases, subscriptions, paid hosting or services that start billing after a free quota. This applies to the developer and the person using the app. Prefer on-device processing and local storage for new features.
+
+**Scanning costs ₹0 per invoice.** LifeOS has no scan credits or monthly scanning quota. JPEG and PDF recognition, review, saving, search and warranty calculations work with files already on the device. If a scan misses a field, enter it manually. No paid fallback runs.
+
 ## Purchase and Warranty Manager
 
 <img src="docs/invoice-import.png" width="280" alt="Invoice import options on the LifeOS home screen"> <img src="docs/invoice-review.png" width="280" alt="Review of a synthetic two-product invoice">
@@ -15,7 +21,7 @@ On first launch, **Try a sample invoice** runs a synthetic PDF through the same 
 
 ### Recognition and storage
 
-Apple Vision on iOS and bundled ML Kit on Android read invoice pages on the device. The TypeScript parser in `src/invoices/model.ts` groups rows and looks for common English invoice labels. Complex layouts, handwritten notes, blurry photos and other languages may require manual edits. The app does not verify coverage with manufacturers.
+[Apple Vision](https://developer.apple.com/documentation/vision/recognizing-text-in-images) reads invoice pages on iOS. Android includes the [bundled text recognition model](https://developers.google.com/ml-kit/vision/text-recognition/v2/android) from [Google ML Kit](https://developers.google.com/ml-kit/guides). Both process the text on the device. The TypeScript parser in `src/invoices/model.ts` groups rows and looks for common English invoice labels. Complex layouts, handwritten notes, blurry photos and other languages may require manual edits. The app does not verify coverage with manufacturers.
 
 No API key or account is required. LifeOS saves the local invoice copy, previews and confirmed fields in the app's private storage. Discarding a draft removes its copy. Interrupted drafts are cleared on the next launch. There is no cloud sync. Keep separate copies of important invoices because uninstalling the app removes its data.
 
@@ -43,4 +49,4 @@ The iOS project uses Swift Package Manager. Run `npx react-native spm update` in
 
 Start a `feature/<name>` branch from the latest `main`. Run `npm run check` before opening a pull request into `main`. This checks TypeScript, runs ESLint and executes the Jest tests. For changes affecting the app, test the relevant screens on a simulator or device too.
 
-Keep private test invoices in the ignored `local-invoices/` directory. Use synthetic invoices in committed tests. Keep service credentials on the backend. The Android template uses a shared debug key, so configure release signing before distributing a build.
+Keep private test invoices in the ignored `local-invoices/` directory. Use synthetic invoices in committed tests. The Android template uses a shared debug key, so configure release signing before distributing a build.

@@ -34,6 +34,8 @@ const scan: Scan = {
 let tree: ReactTestRenderer;
 beforeEach(async () => {
   jest.clearAllMocks();
+  // These tests exercise the app around the mocked native file and OCR bridge.
+  jest.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Offline'));
   native.library.mockResolvedValue({ root: 'file:///local/', records: [] });
   await act(async () => {
     tree = create(<App />);
@@ -41,10 +43,20 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await act(async () => tree.unmount());
+  const networkRequests = globalThis.fetch;
   jest.restoreAllMocks();
+  expect(networkRequests).not.toHaveBeenCalled();
 });
 function screenText() {
   return JSON.stringify(tree.toJSON());
+}
+async function editProductName(value: string) {
+  const input = tree.root.find(
+    node =>
+      node.props.accessibilityLabel === 'Product 1' &&
+      typeof node.props.onChangeText === 'function',
+  );
+  await act(async () => input.props.onChangeText(value));
 }
 async function press(label: string) {
   const button = tree.root
@@ -78,10 +90,7 @@ test('reviews a JPEG, edits and saves, then reopens the corrected product', asyn
   await press('Preview invoice');
   expect(screenText()).toContain('Invoice preview');
   await press('Close preview');
-  const name = tree.root
-    .findAll(node => typeof node.props.onChangeText === 'function')
-    .find(input => input.props.accessibilityLabel === 'Product 1');
-  await act(async () => name?.props.onChangeText('Wall charger'));
+  await editProductName('Wall charger');
   await press('Add product');
   await press('Remove product 2');
   await press('Save purchase');
@@ -104,6 +113,16 @@ test('reviews a JPEG, edits and saves, then reopens the corrected product', asyn
   });
   expect(native.remove).toHaveBeenCalledWith(scan.id);
   expect(screenText()).toContain('Try a sample invoice');
+});
+test('a scan with no recognized text can be completed and saved offline', async () => {
+  native.importInvoice.mockResolvedValue({ ...scan, pages: [[]] });
+  await press('Upload invoice');
+  expect(screenText()).toContain('Review invoice');
+  await editProductName('Lamp');
+  await press('Save purchase');
+  expect(native.save).toHaveBeenCalledTimes(1);
+  expect(screenText()).toContain('My purchases');
+  expect(screenText()).toContain('Lamp');
 });
 test('an import error is recoverable and does not create a purchase', async () => {
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
