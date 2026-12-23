@@ -1,3 +1,5 @@
+import { amazonIndia } from './amazonIndia';
+
 export type Block = { text: string; x: number; y: number; h: number };
 export type DocumentFile = {
   id: string;
@@ -17,6 +19,7 @@ export type Product = {
 export type Invoice = DocumentFile & {
   created: number;
   pageCount: number;
+  previewPage?: number;
   seller: string;
   number: string;
   date: string;
@@ -71,7 +74,7 @@ export function validDate(text: string) {
 }
 
 const months = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
-function readDate(text: string) {
+function readDate(text: string, dayFirst = false) {
   const first = text.match(/\b(\d{4})[./-](\d{1,2})[./-](\d{1,2})\b/);
   const last = text.match(/\b(\d{1,2})[./-](\d{1,2})[./-](\d{4})\b/);
   const named = text.match(
@@ -84,7 +87,7 @@ function readDate(text: string) {
     const a = +last[1],
       b = +last[2];
     // Leave ambiguous day/month orders for manual entry.
-    if (a > 12 || a === b) date = iso(+last[3], b, a);
+    if (dayFirst || a > 12 || a === b) date = iso(+last[3], b, a);
     else if (b > 12) date = iso(+last[3], a, b);
   } else if (named)
     date = iso(
@@ -277,7 +280,9 @@ function products(lines: string[]) {
 
 export function draft(scan: Scan): Invoice {
   const { pages, ...file } = scan;
-  const lines = pages.flatMap(linesOf);
+  const goods = pages.map(amazonIndia).filter(page => page !== undefined);
+  const primary = goods[0];
+  const lines = primary ? linesOf(primary.page) : pages.flatMap(linesOf);
   const text = lines.join('\n');
   const labelled = text.match(
     /^(?:sold by|seller|retailer|merchant|store(?: name)?)\s*[:-]?\s*([^\n]+)/im,
@@ -312,14 +317,27 @@ export function draft(scan: Scan): Invoice {
     ...file,
     created: Date.now(),
     pageCount: pages.length,
-    seller: (labelled?.[1] ?? first ?? '')
-      .replace(/\s+(?:(?:tax|sales|retail)\s+)?invoice(?:\b.*)?$/i, '')
-      .trim(),
+    previewPage: primary ? pages.indexOf(primary.page) : 0,
+    seller:
+      primary?.seller ??
+      (labelled?.[1] ?? first ?? '')
+        .replace(/\s+(?:(?:tax|sales|retail)\s+)?invoice(?:\b.*)?$/i, '')
+        .trim(),
     number,
     date: dateLine
-      ? readDate(dateLine)
-      : dates.map(readDate).find(Boolean) ?? '',
-    currency,
-    items: products(lines),
+      ? readDate(dateLine, !!primary)
+      : dates.map(l => readDate(l)).find(Boolean) ?? '',
+    currency: primary ? 'INR' : currency,
+    items: primary
+      ? goods.flatMap(g =>
+          g.items.map(({ name, quantity, price }) => ({
+            ...newProduct(),
+            ...(/\bwarranty\b/i.test(name) ? terms(name) : {}),
+            name,
+            quantity,
+            price: amount(price),
+          })),
+        )
+      : products(lines),
   };
 }

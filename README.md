@@ -27,7 +27,9 @@ On first launch, **Try a sample invoice** runs a synthetic PDF through the same 
 
 ### Recognition and storage
 
-[Apple Vision](https://developer.apple.com/documentation/vision/recognizing-text-in-images) reads invoice pages on iOS. Android includes the [bundled text recognition model](https://developers.google.com/ml-kit/vision/text-recognition/v2/android) from [Google ML Kit](https://developers.google.com/ml-kit/guides). Both process the text on the device. The TypeScript parser in `src/invoices/model.ts` groups rows and looks for common English invoice labels. Complex layouts, handwritten notes, blurry photos and other languages may require manual edits. The app does not verify coverage with manufacturers.
+LifeOS reads embedded text and its position on digital PDF pages with PDFKit on iOS and [PdfBox-Android](https://github.com/TomRoush/PdfBox-Android) on Android. For photos and pages without usable text, the app runs [Apple Vision](https://developer.apple.com/documentation/vision/recognizing-text-in-images) or the [bundled Google ML Kit model](https://developers.google.com/ml-kit/vision/text-recognition/v2/android) on the device.
+
+The parser looks for common English invoice labels. For Amazon India tax invoices with HSN product rows, it opens the preview on the goods page, reads day-first invoice dates and uses the tax-inclusive product line total. Separate marketplace fees and shipping charges are excluded. A warranty stays unknown unless the invoice states coverage. LifeOS does not verify coverage with manufacturers. Check the fields before saving, especially for blurry scans or unfamiliar layouts.
 
 No API key or account is required. LifeOS saves the local invoice copy, previews and confirmed fields in the app's private storage. Discarding a draft removes its copy. Interrupted drafts are cleared on the next launch. There is no cloud sync. Keep separate copies of important invoices because uninstalling the app removes its data.
 

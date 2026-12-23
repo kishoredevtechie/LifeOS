@@ -65,13 +65,15 @@ function Field({ label, ...props }: TextInputProps & { label: string }) {
 function Preview({
   url,
   count,
+  initialPage,
   close,
 }: {
   url: string;
   count: number;
+  initialPage: number;
   close: () => void;
 }) {
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useState(initialPage);
   const [zoom, setZoom] = useState(false);
   const { width, height } = useWindowDimensions();
   const scale = zoom ? 2.4 : 1;
@@ -132,6 +134,7 @@ export function Review({
 }: Props) {
   const [preview, show] = useState(false);
   const url = root + record.id + '/';
+  const previewPage = record.previewPage ?? 0;
   function update(fields: Partial<Invoice>) {
     change({ ...record, ...fields });
   }
@@ -179,7 +182,7 @@ export function Review({
           onPress={() => show(true)}
         >
           <Image
-            source={{ uri: url + '0.jpg' }}
+            source={{ uri: url + previewPage + '.jpg' }}
             resizeMode="cover"
             style={styles.thumbnail}
           />
@@ -247,6 +250,7 @@ export function Review({
             <View style={ui.row}>
               <Field
                 label={'Product ' + (i + 1)}
+                multiline
                 value={item.name}
                 placeholder="Product name"
                 maxLength={240}
@@ -338,7 +342,12 @@ export function Review({
         />
       </ScrollView>
       {preview && (
-        <Preview url={url} count={record.pageCount} close={() => show(false)} />
+        <Preview
+          url={url}
+          count={record.pageCount}
+          initialPage={previewPage}
+          close={() => show(false)}
+        />
       )}
     </KeyboardAvoidingView>
   );

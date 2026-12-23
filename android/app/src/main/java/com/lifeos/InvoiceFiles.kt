@@ -205,6 +205,7 @@ class InvoiceFiles(private val context: ReactApplicationContext) : ReactContextB
                     ParcelFileDescriptor.open(original, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
                         PdfRenderer(descriptor).use { document ->
                             require(document.pageCount in 1..10) { INVALID }
+                            val embedded = pdfText(context, original, document.pageCount)
                             for (index in 0 until document.pageCount) {
                                 document.openPage(index).use { page ->
                                     val scale = 1900f / maxOf(page.width, page.height)
@@ -212,7 +213,7 @@ class InvoiceFiles(private val context: ReactApplicationContext) : ReactContextB
                                         (page.height * scale).toInt(), Bitmap.Config.ARGB_8888)
                                     bitmap.eraseColor(Color.WHITE)
                                     page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                                    pages.pushArray(scan(bitmap, recognizer, File(dir, "$index.jpg")))
+                                    pages.pushArray(scan(bitmap, recognizer, File(dir, "$index.jpg"), embedded.getOrNull(index)))
                                 }
                             }
                         }
@@ -253,10 +254,11 @@ class InvoiceFiles(private val context: ReactApplicationContext) : ReactContextB
             .also { if (it !== image) image.recycle() }
     }
 
-    private fun scan(bitmap: Bitmap, recognizer: TextRecognizer, file: File): WritableArray {
+    private fun scan(bitmap: Bitmap, recognizer: TextRecognizer, file: File, embedded: WritableArray? = null): WritableArray {
         val rows = Arguments.createArray()
         try {
             file.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.JPEG, 86, it)) }
+            if (embedded != null) return embedded
             val input = InputImage.fromBitmap(bitmap, 0)
             val text = runCatching { Tasks.await(recognizer.process(input)) }.getOrNull()
             text?.textBlocks?.flatMap { it.lines }?.forEach { line ->

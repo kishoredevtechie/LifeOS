@@ -236,7 +236,7 @@ final class InvoiceFiles: NSObject, UIDocumentPickerDelegate, PHPickerViewContro
           else { throw InvoiceError(invalidFile) }
           guard let preview = image.jpegData(compressionQuality: 0.86) else { throw InvoiceError(invalidFile) }
           try preview.write(to: dir.appendingPathComponent("\(i).jpg"), options: .completeFileProtection)
-          let words = recognize(image)
+          let words = page.flatMap(embeddedText) ?? recognize(image)
           if words.isEmpty, let text = page?.string {
             pages.append(text.split(separator: "\n").enumerated().map {
               ["text": String($0.element), "x": 0, "y": $0.offset * 2, "h": 1]
@@ -249,6 +249,26 @@ final class InvoiceFiles: NSObject, UIDocumentPickerDelegate, PHPickerViewContro
       try? files.removeItem(at: dir)
       throw error
     }
+  }
+
+  // Read the original digits and cell positions when the PDF contains a
+  // usable text layer. A scanned page may have only a selectable header.
+  private func embeddedText(_ page: PDFPage) -> [Block]? {
+    let count = page.numberOfCharacters
+    guard (40...20000).contains(count),
+          let selection = page.selection(for: NSRange(location: 0, length: count)),
+          let text = selection.string,
+          text.range(of: #"\d[\d,]*[.,]\d{2}\b|[₹$€£]\s*\d"#, options: .regularExpression) != nil else {
+      return nil
+    }
+    let box = page.bounds(for: .cropBox)
+    let cells: [Block] = selection.selectionsByLine().compactMap { line in
+      guard let value = line.string?.trimmingCharacters(in: .whitespacesAndNewlines),
+            !value.isEmpty else { return nil }
+      let bounds = line.bounds(for: page)
+      return ["text": value, "x": bounds.minX, "y": box.maxY - bounds.midY, "h": bounds.height]
+    }
+    return cells.isEmpty ? nil : cells
   }
 
   private func recognize(_ image: UIImage) -> [Block] {
