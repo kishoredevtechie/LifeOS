@@ -1,13 +1,120 @@
-/**
- * @format
- */
-
 import React from 'react';
-import ReactTestRenderer from 'react-test-renderer';
+import { Alert } from 'react-native';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import App from '../App';
+import { files } from '../src/invoices/files';
+import type { Scan } from '../src/invoices/model';
 
-test('renders correctly', async () => {
-  await ReactTestRenderer.act(() => {
-    ReactTestRenderer.create(<App />);
+jest.mock(
+  'react-native-safe-area-context',
+  () => require('react-native-safe-area-context/jest/mock').default,
+);
+jest.mock('../src/invoices/files', () => ({
+  files: {
+    library: jest.fn(),
+    save: jest.fn(),
+    importInvoice: jest.fn(),
+    remove: jest.fn(),
+  },
+  samplePDF: () => '%PDF',
+}));
+
+const native = jest.mocked(files);
+const scan: Scan = {
+  id: 'synthetic',
+  name: 'invoice.jpg',
+  ext: 'jpg',
+  bytes: 3800,
+  pages: [
+    ['Seller: Test Shop', 'Product: Charger', 'Price: INR 1299.00'].map(
+      (text, i) => ({ text, x: 0, y: i * 12, h: 8 }),
+    ),
+  ],
+};
+let tree: ReactTestRenderer;
+beforeEach(async () => {
+  jest.clearAllMocks();
+  native.library.mockResolvedValue({ root: 'file:///local/', records: [] });
+  await act(async () => {
+    tree = create(<App />);
   });
+});
+afterEach(async () => {
+  await act(async () => tree.unmount());
+  jest.restoreAllMocks();
+});
+function screenText() {
+  return JSON.stringify(tree.toJSON());
+}
+async function press(label: string) {
+  const button = tree.root
+    .findAll(
+      node =>
+        node.props.accessibilityRole === 'button' &&
+        typeof node.props.onPress === 'function',
+    )
+    .find(
+      node =>
+        node.props.accessibilityLabel === label ||
+        node.findAll(child => child.props.children === label).length > 0,
+    );
+  if (!button) throw new Error('Missing button ' + label);
+  await act(async () => button.props.onPress());
+}
+
+test('a canceled selection returns to the manager without writing a record', async () => {
+  native.importInvoice.mockResolvedValue(null);
+  await press('Upload invoice');
+  expect(native.importInvoice).toHaveBeenCalledWith('files', '');
+  expect(screenText()).toContain('Upload invoice');
+  expect(native.save).not.toHaveBeenCalled();
+});
+test('reviews a JPEG, edits and saves, then reopens the corrected product', async () => {
+  native.importInvoice.mockResolvedValue(scan);
+  await press('Photos');
+  expect(screenText()).toContain('Review invoice');
+  expect(screenText()).toContain('Charger');
+  expect(native.save).not.toHaveBeenCalled();
+  await press('Preview invoice');
+  expect(screenText()).toContain('Invoice preview');
+  await press('Close preview');
+  const name = tree.root
+    .findAll(node => typeof node.props.onChangeText === 'function')
+    .find(input => input.props.accessibilityLabel === 'Product 1');
+  await act(async () => name?.props.onChangeText('Wall charger'));
+  await press('Add product');
+  await press('Remove product 2');
+  await press('Save purchase');
+  expect(native.save).toHaveBeenCalledTimes(1);
+  expect(JSON.parse(native.save.mock.calls[0][1])).toMatchObject({
+    seller: 'Test Shop',
+    items: [{ name: 'Wall charger', price: '1299.00', warranty: 'unknown' }],
+  });
+  expect(screenText()).toContain('My purchases');
+  await press('Test Shop');
+  expect(screenText()).toContain('Wall charger');
+  expect(screenText()).toContain('Save changes');
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  await press('Delete invoice');
+  expect(native.remove).not.toHaveBeenCalled();
+  await act(async () => {
+    alert.mock.calls[0][2]
+      ?.find(action => action.text === 'Delete')
+      ?.onPress?.();
+  });
+  expect(native.remove).toHaveBeenCalledWith(scan.id);
+  expect(screenText()).toContain('Try a sample invoice');
+});
+test('an import error is recoverable and does not create a purchase', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  native.importInvoice.mockRejectedValue(
+    new Error('This invoice exceeds 15 MB.'),
+  );
+  await press('Upload invoice');
+  expect(alert).toHaveBeenCalledWith(
+    'Invoice error',
+    'This invoice exceeds 15 MB.',
+  );
+  expect(native.save).not.toHaveBeenCalled();
+  expect(screenText()).toContain('Upload invoice');
 });

@@ -1,20 +1,30 @@
 # LifeOS
 
-LifeOS is a React Native app for tracking purchases and warranties on Android and iOS. The current build runs the TypeScript starter screen.
+LifeOS is a React Native app for tracking purchases and warranties on Android and iOS.
 
-## First milestone — invoice import
+## Purchase and Warranty Manager
 
-- [ ] Select a JPEG or PDF and preview the invoice.
-- [ ] Extract the seller, invoice number, purchase date and currency, plus each product's name, quantity and price.
-- [ ] Let the user review and correct individual products before saving them under one invoice.
-- [ ] Record warranty terms for each product. Leave missing coverage information as **Unknown** and ask the user to confirm ambiguous dates.
+<img src="docs/invoice-import.png" width="280" alt="Invoice import options on the LifeOS home screen"> <img src="docs/invoice-review.png" width="280" alt="Review of a synthetic two-product invoice">
+
+1. Select **Upload invoice** to choose a JPEG or an unlocked PDF. You can also take a photo or pick one from Photos. The import limit is 15 MB and 10 pages.
+2. Tap the file thumbnail to preview, zoom or change pages. Check the seller, purchase date, currency, invoice number, product names, quantities and line totals. Enter unclear dates in `YYYY-MM-DD` format.
+3. Add or remove products as needed. Choose **Unknown** if the invoice says nothing about coverage. For a warranty, enter the duration in months or a printed expiry. A printed date takes precedence over the estimate based on the purchase date.
+4. Tap **Save purchase**. Search by product, seller or invoice number, then open any record to review, edit or delete it.
+
+On first launch, **Try a sample invoice** runs a synthetic PDF through the same reader. It contains headphones with a 12-month warranty and two cables with no stated coverage.
+
+### Recognition and storage
+
+Apple Vision on iOS and bundled ML Kit on Android read invoice pages on the device. The TypeScript parser in `src/invoices/model.ts` groups rows and looks for common English invoice labels. Complex layouts, handwritten notes, blurry photos and other languages may require manual edits. The app does not verify coverage with manufacturers.
+
+No API key or account is required. LifeOS saves the local invoice copy, previews and confirmed fields in the app's private storage. Discarding a draft removes its copy. Interrupted drafts are cleared on the next launch. There is no cloud sync. Keep separate copies of important invoices because uninstalling the app removes its data.
 
 ## Local setup
 
 Use Node.js 22.11 or newer and npm. Follow the [React Native environment setup guide](https://reactnative.dev/docs/set-up-your-environment) for Android Studio or Xcode.
 
 ```sh
-git clone https://github.com/kishoredevtechie/LifeOS.git
+git clone --branch feature/invoice-import https://github.com/kishoredevtechie/LifeOS.git
 cd LifeOS
 npm ci
 npm start
@@ -27,7 +37,7 @@ Keep Metro running. In a second terminal, run the command for your platform from
 | Android | `npm run android` | Running emulator or connected device |
 | iOS | `npm run ios` | iOS Simulator on macOS |
 
-The iOS project uses Swift Package Manager. To refresh native dependencies manually, run `npx react-native spm update`.
+The iOS project uses Swift Package Manager. Run `npx react-native spm update` in the project root to generate local iOS packages before first opening a fresh checkout in Xcode. Rebuild the native app after pulling changes to the invoice modules.
 
 ## Feature development
 
