@@ -1,113 +1,36 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# LifeOS
 
-# Getting Started
+LifeOS is a React Native app for tracking purchases and warranties on Android and iOS. The current build runs the TypeScript starter screen.
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+## First milestone — invoice import
 
-## Step 1: Start Metro
+- [ ] Select a JPEG or PDF and preview the invoice.
+- [ ] Extract the seller, invoice number, purchase date and currency, plus each product's name, quantity and price.
+- [ ] Let the user review and correct individual products before saving them under one invoice.
+- [ ] Record warranty terms for each product. Leave missing coverage information as **Unknown** and ask the user to confirm ambiguous dates.
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+## Local setup
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+Use Node.js 22.11 or newer and npm. Follow the [React Native environment setup guide](https://reactnative.dev/docs/set-up-your-environment) for Android Studio or Xcode.
 
 ```sh
-# Using npm
+git clone https://github.com/kishoredevtechie/LifeOS.git
+cd LifeOS
+npm ci
 npm start
-
-# OR using Yarn
-yarn start
 ```
 
-## Step 2: Build and run your app
+Keep Metro running. In a second terminal, run the command for your platform from the project root.
 
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
+| Platform | Command | Target |
+| --- | --- | --- |
+| Android | `npm run android` | Running emulator or connected device |
+| iOS | `npm run ios` | iOS Simulator on macOS |
 
-### Android
+The iOS project uses Swift Package Manager. To refresh native dependencies manually, run `npx react-native spm update`.
 
-```sh
-# Using npm
-npm run android
+## Feature development
 
-# OR using Yarn
-yarn android
-```
+Start a `feature/<name>` branch from the latest `main`. Run `npm run check` before opening a pull request into `main`. This checks TypeScript, runs ESLint and executes the Jest tests. For changes affecting the app, test the relevant screens on a simulator or device too.
 
-### iOS
-
-New apps use Swift Package Manager (SPM) for iOS dependencies. `init` sets this up for you, so you do not need CocoaPods or `pod install`.
-
-```sh
-# Using npm
-npm run ios
-
-# OR using Yarn
-yarn ios
-```
-
-When you add or remove a native library, the next iOS build picks up the change. To refresh the Swift Package Manager setup by hand, run:
-
-```sh
-npx react-native spm update
-```
-
-If `init` printed a warning that the Swift Package Manager setup failed, run this command in the project folder, then try again:
-
-```sh
-npx react-native spm add --deintegrate
-```
-
-#### Using CocoaPods instead
-
-To create a new app with CocoaPods, add `--skip-spm` to the `init` command:
-
-```sh
-npx @react-native-community/cli@latest init MyApp --skip-spm
-```
-
-To switch an existing app from Swift Package Manager to CocoaPods, run:
-
-```sh
-npx react-native spm deinit
-bundle install
-cd ios && bundle exec pod install
-```
-
-With CocoaPods, run `bundle exec pod install` again each time you update your native dependencies. For more information, see the [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
-
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
-
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
-
-## Step 3: Modify your app
-
-Now that you have successfully run the app, let's make changes!
-
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
-
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
-
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
-
-## Congratulations! :tada:
-
-You've successfully run and modified your React Native App. :partying_face:
-
-### Now what?
-
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
-
-# Troubleshooting
-
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
-
-# Learn More
-
-To learn more about React Native, take a look at the following resources:
-
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+Keep private test invoices in the ignored `local-invoices/` directory. Use synthetic invoices in committed tests. Keep service credentials on the backend. The Android template uses a shared debug key, so configure release signing before distributing a build.

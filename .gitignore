@@ -34,6 +34,15 @@ local.properties
 *.keystore
 !debug.keystore
 .kotlin/
+*.jks
+*.p12
+*.mobileprovision
+
+# Local configuration and private test invoices
+.env
+.env.*
+!.env.example
+/local-invoices/
 
 # node.js
 #
