@@ -108,11 +108,6 @@ android {
 }
 
 dependencies {
-    implementation("com.tom-roush:pdfbox-android:2.0.27.0") {
-        // We only read text from unlocked PDFs. No signature or certificate processing.
-        exclude group: "org.bouncycastle"
-    }
-    implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("androidx.exifinterface:exifinterface:1.4.2")
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")

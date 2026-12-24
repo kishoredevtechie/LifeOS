@@ -1,9 +1,9 @@
+import { InvoiceViewer } from '../components/InvoiceViewer';
 import React, { useState } from 'react';
 import {
   Alert,
   Image,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -11,28 +11,21 @@ import {
   Text,
   TextInput,
   View,
-  useWindowDimensions,
   type TextInputProps,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import Check from 'lucide-react-native/icons/check';
-import ChevronLeft from 'lucide-react-native/icons/chevron-left';
-import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import Expand from 'lucide-react-native/icons/expand';
 import Plus from 'lucide-react-native/icons/plus';
 import Trash2 from 'lucide-react-native/icons/trash-2';
 import X from 'lucide-react-native/icons/x';
-import ZoomIn from 'lucide-react-native/icons/zoom-in';
-import ZoomOut from 'lucide-react-native/icons/zoom-out';
-import { Button, Round, Nav, ui, green, line } from './ui';
+import { Button, Round, Nav, ui, green, line } from '../ui';
 import {
   type Invoice,
   type Product,
-  amount,
   newProduct,
   warrantyText,
   validate,
-} from './model';
+} from '../model';
 
 type Props = {
   record: Invoice;
@@ -59,67 +52,6 @@ function Field({ label, ...props }: TextInputProps & { label: string }) {
         onBlur={() => focus(false)}
       />
     </View>
-  );
-}
-
-function Preview({
-  url,
-  count,
-  initialPage,
-  close,
-}: {
-  url: string;
-  count: number;
-  initialPage: number;
-  close: () => void;
-}) {
-  const [page, setPage] = useState(initialPage);
-  const [zoom, setZoom] = useState(false);
-  const { width, height } = useWindowDimensions();
-  const scale = zoom ? 2.4 : 1;
-  return (
-    <Modal visible animationType="slide" onRequestClose={close}>
-      <SafeAreaView style={ui.screen}>
-        <View style={[ui.spread, styles.tools]}>
-          <Round icon={X} label="Close preview" onPress={close} />
-          <Text style={ui.text}>Invoice preview</Text>
-          <Round
-            icon={zoom ? ZoomOut : ZoomIn}
-            label={zoom ? 'Zoom out' : 'Zoom in'}
-            onPress={() => setZoom(!zoom)}
-          />
-        </View>
-        <ScrollView key={String(zoom) + page} horizontal centerContent>
-          <ScrollView centerContent>
-            <Image
-              style={{ width: width * scale, height: (height - 210) * scale }}
-              source={{ uri: url + page + '.jpg' }}
-              resizeMode="contain"
-              accessibilityLabel={'Page ' + (page + 1)}
-            />
-          </ScrollView>
-        </ScrollView>
-        <View style={[ui.row, ui.center, styles.tools]}>
-          {page > 0 && (
-            <Round
-              icon={ChevronLeft}
-              label="Previous page"
-              onPress={() => setPage(page - 1)}
-            />
-          )}
-          <Text style={ui.text}>
-            Page {page + 1} of {count}
-          </Text>
-          {page < count - 1 && (
-            <Round
-              icon={ChevronRight}
-              label="Next page"
-              onPress={() => setPage(page + 1)}
-            />
-          )}
-        </View>
-      </SafeAreaView>
-    </Modal>
   );
 }
 
@@ -161,7 +93,7 @@ export function Review({
     >
       <View style={styles.header}>
         <Nav
-          title={isNew ? 'Review invoice' : 'Purchase details'}
+          title={isNew ? 'Add purchase' : 'Purchase details'}
           back={back}
           action={
             !isNew && (
@@ -177,7 +109,7 @@ export function Review({
       >
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Preview invoice"
+          accessibilityLabel="View invoice"
           style={({ pressed }) => [ui.row, styles.file, pressed && ui.pressed]}
           onPress={() => show(true)}
         >
@@ -188,71 +120,23 @@ export function Review({
           />
           <View style={ui.fill}>
             <Text numberOfLines={1} style={ui.text}>
-              {record.name}
+              View invoice
             </Text>
             <Text style={ui.note}>
-              {size} · {record.pageCount}{' '}
+              {record.ext.toUpperCase()} · {size} · {record.pageCount}{' '}
               {record.pageCount === 1 ? 'page' : 'pages'}
             </Text>
           </View>
           <Expand color={green} size={19} />
         </Pressable>
-        {isNew && (
-          <Text style={ui.subtitle}>
-            {record.items[0].name
-              ? record.date
-                ? 'Check the details against your invoice. Fill in any missing information.'
-                : 'Check the purchase date on your invoice and enter it below if available.'
-              : 'We couldn’t read a product name. Open the preview and enter the details below.'}
-          </Text>
-        )}
-        <View style={ui.surface}>
-          <Field
-            label="Seller"
-            value={record.seller}
-            placeholder="Store or marketplace"
-            maxLength={140}
-            onChangeText={seller => update({ seller })}
-          />
-          <View style={ui.row}>
-            <Field
-              label="Purchase date"
-              value={record.date}
-              placeholder="YYYY-MM-DD"
-              inputMode="text"
-              maxLength={10}
-              onChangeText={date => update({ date })}
-            />
-            <Field
-              label="Currency"
-              value={record.currency}
-              placeholder="e.g. INR"
-              maxLength={3}
-              autoCapitalize="characters"
-              onChangeText={currency =>
-                update({ currency: currency.toUpperCase() })
-              }
-            />
-          </View>
-          <Field
-            label="Invoice number"
-            value={record.number}
-            placeholder="Optional"
-            maxLength={90}
-            onChangeText={number => update({ number })}
-          />
-        </View>
-        <View style={ui.spread}>
-          <Text style={ui.heading}>Products ({record.items.length})</Text>
-        </View>
         {record.items.map((item, i) => (
           <View key={i} style={ui.surface}>
             <View style={ui.row}>
               <Field
-                label={'Product ' + (i + 1)}
+                label={i === 0 ? 'Product name' : 'Product ' + (i + 1)}
                 multiline
                 value={item.name}
-                placeholder="Product name"
+                placeholder="e.g. Wireless headphones"
                 maxLength={240}
                 onChangeText={name => edit(i, { name })}
               />
@@ -267,23 +151,15 @@ export function Review({
                 />
               )}
             </View>
-            <View style={ui.row}>
+            {i === 0 && (
               <Field
-                label="Quantity"
-                inputMode="numeric"
-                maxLength={6}
-                value={item.quantity}
-                onChangeText={quantity => edit(i, { quantity })}
+                label="Purchase date"
+                placeholder="YYYY-MM-DD"
+                maxLength={10}
+                value={record.date}
+                onChangeText={date => update({ date })}
               />
-              <Field
-                label="Line total"
-                value={item.price}
-                maxLength={16}
-                placeholder="0.00"
-                inputMode="decimal"
-                onChangeText={price => edit(i, { price: amount(price) })}
-              />
-            </View>
+            )}
             <Text style={ui.label}>Warranty</Text>
             <View style={styles.choices}>
               {(['unknown', 'yes', 'none'] as const).map((status, j) => {
@@ -342,7 +218,7 @@ export function Review({
         />
       </ScrollView>
       {preview && (
-        <Preview
+        <InvoiceViewer
           url={url}
           count={record.pageCount}
           initialPage={previewPage}
@@ -356,7 +232,7 @@ export function Review({
 const styles = StyleSheet.create({
   header: { ...ui.body, paddingBottom: 0 },
   form: { gap: 18 },
-  tools: { padding: 14 },
+
   file: {
     backgroundColor: '#e2f3eb',
     borderRadius: 16,

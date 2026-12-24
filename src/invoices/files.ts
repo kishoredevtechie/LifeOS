@@ -1,16 +1,16 @@
 import { NativeModules } from 'react-native';
-import type { Scan } from './model';
+import type { Attachment } from './model';
 
 export type Source = 'files' | 'photos' | 'camera' | 'sample';
 export const files = NativeModules.InvoiceFiles as {
   library(): Promise<{ root: string; records: string[] }>;
-  importInvoice(source: Source, sample: string): Promise<Scan | null>;
+  importInvoice(source: Source, sample: string): Promise<Attachment | null>;
   save(id: string, json: string): Promise<void>;
   remove(id: string): Promise<void>;
 };
 
 // An ASCII PDF fixture keeps byte offsets identical on both native bridges.
-// It follows exactly the same rendering and recognition path as a picked PDF.
+// It follows exactly the same rendering path as a picked PDF.
 export function samplePDF() {
   const text = (x: number, y: number, size: number, label: string) =>
     'BT /F ' + size + ' Tf ' + x + ' ' + y + ' Td (' + label + ') Tj ET\n';

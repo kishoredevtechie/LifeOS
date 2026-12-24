@@ -3,7 +3,6 @@ import UIKit
 import PhotosUI
 import UniformTypeIdentifiers
 import PDFKit
-import Vision
 import AVFoundation
 
 private let sizeLimit = 15 * 1024 * 1024
@@ -222,8 +221,8 @@ final class InvoiceFiles: NSObject, UIDocumentPickerDelegate, PHPickerViewContro
     let ext = pdf ? "pdf" : "jpg"
     do {
       try data.write(to: dir.appendingPathComponent("original." + ext), options: .completeFileProtection)
-      var pages = [[Block]]()
-      for i in 0..<(document?.pageCount ?? 1) {
+      let pageCount = document?.pageCount ?? 1
+      for i in 0..<pageCount {
         try autoreleasepool {
           let image: UIImage
           let page = document?.page(at: i)
@@ -236,51 +235,12 @@ final class InvoiceFiles: NSObject, UIDocumentPickerDelegate, PHPickerViewContro
           else { throw InvoiceError(invalidFile) }
           guard let preview = image.jpegData(compressionQuality: 0.86) else { throw InvoiceError(invalidFile) }
           try preview.write(to: dir.appendingPathComponent("\(i).jpg"), options: .completeFileProtection)
-          let words = page.flatMap(embeddedText) ?? recognize(image)
-          if words.isEmpty, let text = page?.string {
-            pages.append(text.split(separator: "\n").enumerated().map {
-              ["text": String($0.element), "x": 0, "y": $0.offset * 2, "h": 1]
-            })
-          } else { pages.append(words) }
         }
       }
-      return ["id": id, "name": name, "ext": ext, "bytes": data.count, "pages": pages]
+      return ["id": id, "name": name, "ext": ext, "bytes": data.count, "pageCount": pageCount]
     } catch {
       try? files.removeItem(at: dir)
       throw error
-    }
-  }
-
-  // Read the original digits and cell positions when the PDF contains a
-  // usable text layer. A scanned page may have only a selectable header.
-  private func embeddedText(_ page: PDFPage) -> [Block]? {
-    let count = page.numberOfCharacters
-    guard (40...20000).contains(count),
-          let selection = page.selection(for: NSRange(location: 0, length: count)),
-          let text = selection.string,
-          text.range(of: #"\d[\d,]*[.,]\d{2}\b|[₹$€£]\s*\d"#, options: .regularExpression) != nil else {
-      return nil
-    }
-    let box = page.bounds(for: .cropBox)
-    let cells: [Block] = selection.selectionsByLine().compactMap { line in
-      guard let value = line.string?.trimmingCharacters(in: .whitespacesAndNewlines),
-            !value.isEmpty else { return nil }
-      let bounds = line.bounds(for: page)
-      return ["text": value, "x": bounds.minX, "y": box.maxY - bounds.midY, "h": bounds.height]
-    }
-    return cells.isEmpty ? nil : cells
-  }
-
-  private func recognize(_ image: UIImage) -> [Block] {
-    guard let cgImage = image.cgImage else { return [] }
-    let request = VNRecognizeTextRequest()
-    request.recognitionLevel = .accurate
-    request.usesLanguageCorrection = false
-    try? VNImageRequestHandler(cgImage: cgImage, options: [:]).perform([request])
-    return (request.results ?? []).compactMap { observation in
-      guard let text = observation.topCandidates(1).first?.string else { return nil }
-      let box = observation.boundingBox
-      return ["text": text, "x": box.minX, "y": 1 - box.midY, "h": box.height]
     }
   }
 }

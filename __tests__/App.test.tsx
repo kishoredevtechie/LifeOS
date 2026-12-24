@@ -3,7 +3,7 @@ import { Alert } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import App from '../App';
 import { files } from '../src/invoices/files';
-import type { Scan } from '../src/invoices/model';
+import type { Attachment } from '../src/invoices/model';
 
 jest.mock(
   'react-native-safe-area-context',
@@ -20,21 +20,17 @@ jest.mock('../src/invoices/files', () => ({
 }));
 
 const native = jest.mocked(files);
-const scan: Scan = {
+const attachment: Attachment = {
   id: 'synthetic',
   name: 'invoice.jpg',
   ext: 'jpg',
   bytes: 3800,
-  pages: [
-    ['Seller: Test Shop', 'Product: Charger', 'Price: INR 1299.00'].map(
-      (text, i) => ({ text, x: 0, y: i * 12, h: 8 }),
-    ),
-  ],
+  pageCount: 1,
 };
 let tree: ReactTestRenderer;
 beforeEach(async () => {
   jest.clearAllMocks();
-  // These tests exercise the app around the mocked native file and OCR bridge.
+  // These tests exercise the app around the mocked native attachment bridge.
   jest.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Offline'));
   native.library.mockResolvedValue({ root: 'file:///local/', records: [] });
   await act(async () => {
@@ -53,7 +49,7 @@ function screenText() {
 async function editProductName(value: string) {
   const input = tree.root.find(
     node =>
-      node.props.accessibilityLabel === 'Product 1' &&
+      node.props.accessibilityLabel === 'Product name' &&
       typeof node.props.onChangeText === 'function',
   );
   await act(async () => input.props.onChangeText(value));
@@ -82,12 +78,14 @@ test('a canceled selection returns to the manager without writing a record', asy
   expect(native.save).not.toHaveBeenCalled();
 });
 test('reviews a JPEG, edits and saves, then reopens the corrected product', async () => {
-  native.importInvoice.mockResolvedValue(scan);
+  native.importInvoice.mockResolvedValue(attachment);
   await press('Photos');
-  expect(screenText()).toContain('Review invoice');
-  expect(screenText()).toContain('Charger');
+  expect(screenText()).toContain('Add purchase');
+  expect(screenText()).not.toMatch(
+    /Seller|Currency|Invoice number|Quantity|Line total/,
+  );
   expect(native.save).not.toHaveBeenCalled();
-  await press('Preview invoice');
+  await press('View invoice');
   expect(screenText()).toContain('Invoice preview');
   await press('Close preview');
   await editProductName('Wall charger');
@@ -96,11 +94,10 @@ test('reviews a JPEG, edits and saves, then reopens the corrected product', asyn
   await press('Save purchase');
   expect(native.save).toHaveBeenCalledTimes(1);
   expect(JSON.parse(native.save.mock.calls[0][1])).toMatchObject({
-    seller: 'Test Shop',
-    items: [{ name: 'Wall charger', price: '1299.00', warranty: 'unknown' }],
+    items: [{ name: 'Wall charger', warranty: 'unknown' }],
   });
   expect(screenText()).toContain('My purchases');
-  await press('Test Shop');
+  await press('Wall charger');
   expect(screenText()).toContain('Wall charger');
   expect(screenText()).toContain('Save changes');
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
@@ -111,12 +108,13 @@ test('reviews a JPEG, edits and saves, then reopens the corrected product', asyn
       ?.find(action => action.text === 'Delete')
       ?.onPress?.();
   });
-  expect(native.remove).toHaveBeenCalledWith(scan.id);
+  expect(native.remove).toHaveBeenCalledWith(attachment.id);
   expect(screenText()).toContain('Try a sample invoice');
 });
 test('a saved purchase is searchable and editable after an offline restart', async () => {
-  native.importInvoice.mockResolvedValue(scan);
+  native.importInvoice.mockResolvedValue(attachment);
   await press('Upload invoice');
+  await editProductName('Charger');
   await press('Save purchase');
   const saved = native.save.mock.calls[0][1];
   await act(async () => tree.unmount());
@@ -136,25 +134,36 @@ test('a saved purchase is searchable and editable after an offline restart', asy
   await act(async () => search.props.onChangeText('unrelated'));
   expect(screenText()).toContain('No matching purchases');
   await act(async () => search.props.onChangeText('charger'));
-  await press('Test Shop');
+  await press('Charger');
   await editProductName('Travel charger');
   await press('Save changes');
   expect(screenText()).toContain('Travel charger');
   expect(native.save).toHaveBeenLastCalledWith(
-    scan.id,
+    attachment.id,
     expect.stringContaining('Travel charger'),
   );
   expect(native.importInvoice).toHaveBeenCalledTimes(1);
 });
-test('a scan with no recognized text can be completed and saved offline', async () => {
-  native.importInvoice.mockResolvedValue({ ...scan, pages: [[]] });
+test('a PDF stays viewable across pages and requires a user-entered name', async () => {
+  native.importInvoice.mockResolvedValue({
+    ...attachment,
+    name: 'bill.pdf',
+    ext: 'pdf',
+    pageCount: 2,
+  });
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   await press('Upload invoice');
-  expect(screenText()).toContain('Review invoice');
+  await press('Save purchase');
+  expect(alert).toHaveBeenCalled();
+  expect(native.save).not.toHaveBeenCalled();
   await editProductName('Lamp');
   await press('Save purchase');
-  expect(native.save).toHaveBeenCalledTimes(1);
-  expect(screenText()).toContain('My purchases');
-  expect(screenText()).toContain('Lamp');
+  await press('Lamp');
+  await press('View invoice');
+  await press('Next page');
+  expect(screenText()).toContain('file:///local/synthetic/1.jpg');
+  await press('Previous page');
+  expect(screenText()).toContain('file:///local/synthetic/0.jpg');
 });
 test('an import error is recoverable and does not create a purchase', async () => {
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
@@ -168,4 +177,43 @@ test('an import error is recoverable and does not create a purchase', async () =
   );
   expect(native.save).not.toHaveBeenCalled();
   expect(screenText()).toContain('Upload invoice');
+});
+
+test('a manual warranty stays attached to the purchased product and original bill', async () => {
+  native.importInvoice.mockResolvedValue(attachment);
+  await press('Upload invoice');
+  await editProductName('Desk fan');
+  await act(async () =>
+    tree.root
+      .find(
+        node =>
+          node.props.accessibilityLabel === 'Purchase date' &&
+          !!node.props.onChangeText,
+      )
+      .props.onChangeText('2025-05-10'),
+  );
+  const yes = tree.root.find(
+    node =>
+      node.props.accessibilityRole === 'radio' &&
+      !!node.props.onPress &&
+      node.findAll(child => child.props.children === 'Yes').length > 0,
+  );
+  await act(async () => yes.props.onPress());
+  await act(async () =>
+    tree.root
+      .find(
+        node =>
+          node.props.accessibilityLabel === 'Months' &&
+          !!node.props.onChangeText,
+      )
+      .props.onChangeText('24'),
+  );
+  await press('Save purchase');
+  expect(screenText()).toContain('2027-05-10');
+  expect(JSON.parse(native.save.mock.calls[0][1])).toEqual({
+    ...attachment,
+    created: expect.any(Number),
+    date: '2025-05-10',
+    items: [{ name: 'Desk fan', warranty: 'yes', months: '24', expiry: '' }],
+  });
 });

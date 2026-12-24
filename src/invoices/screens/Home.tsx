@@ -19,15 +19,15 @@ import Search from 'lucide-react-native/icons/search';
 import Upload from 'lucide-react-native/icons/upload';
 import ReceiptText from 'lucide-react-native/icons/receipt-text';
 import FlaskConical from 'lucide-react-native/icons/flask-conical';
-import { Mark, ReceiptArt } from './Art';
-import { type Invoice, warrantyText } from './model';
-import { Button, green, ink, muted, Round, ui } from './ui';
-import type { Source } from './files';
+import { Mark, ReceiptArt } from '../Art';
+import { type Invoice, warrantyText } from '../model';
+import { Button, green, ink, muted, Round, ui } from '../ui';
+import type { Source } from '../files';
 
 function help() {
   Alert.alert(
     'How it works',
-    'Choose a JPEG or an unlocked PDF, or take a clear photo. LifeOS reads up to 10 pages on this device.\n\nCheck the products, prices and dates before saving. Warranty dates calculated from a duration are estimates.\n\nSaved invoices are kept on this device. Deleting the app removes them. Keep a separate copy of your originals.',
+    'Attach a JPEG or PDF, or take a photo. Enter your product name, purchase date and warranty. You can add more products from the same bill.\n\nOpen a purchase and tap View invoice to see the bill offline. Deleting the app removes its copies. Keep your originals.',
   );
 }
 type Props = {
@@ -38,7 +38,8 @@ type Props = {
 export function Home({ records, pick, open }: Props) {
   const [query, setQuery] = useState('');
   const matching = records.filter(record =>
-    [record.seller, record.number, ...record.items.map(item => item.name)]
+    record.items
+      .map(item => item.name)
       .join(' ')
       .toLowerCase()
       .includes(query.trim().toLowerCase()),
@@ -97,7 +98,7 @@ export function Home({ records, pick, open }: Props) {
         <>
           <View style={styles.private}>
             <LockKeyhole size={14} color={muted} />
-            <Text style={ui.note}>Processed and saved on this device</Text>
+            <Text style={ui.note}>Bills are saved on this device</Text>
           </View>
           <Pressable
             accessibilityRole="button"
@@ -114,7 +115,7 @@ export function Home({ records, pick, open }: Props) {
             </View>
             <View style={ui.fill}>
               <Text style={ui.text}>Try a sample invoice</Text>
-              <Text style={ui.note}>Preview the details before saving</Text>
+              <Text style={ui.note}>Practice entering a purchase</Text>
             </View>
             <ArrowRight size={19} color={green} />
           </Pressable>
@@ -131,7 +132,7 @@ export function Home({ records, pick, open }: Props) {
             <Search size={18} color={muted} />
             <TextInput
               accessibilityLabel="Search purchases"
-              placeholder="Search products, sellers or invoices"
+              placeholder="Search by product name"
               placeholderTextColor={muted}
               style={styles.query}
               value={query}
@@ -153,7 +154,7 @@ export function Home({ records, pick, open }: Props) {
               <View style={ui.row}>
                 <FileText size={18} color={green} />
                 <Text numberOfLines={1} style={[ui.text, ui.fill]}>
-                  {record.seller || record.name}
+                  {record.ext.toUpperCase() + ' invoice'}
                 </Text>
                 <Text style={ui.note}>{record.date}</Text>
                 <ChevronRight color={muted} size={18} />
@@ -161,19 +162,11 @@ export function Home({ records, pick, open }: Props) {
               {record.items.map((item, i) => (
                 <View style={[ui.spread, styles.product]} key={i}>
                   <View style={ui.fill}>
-                    <Text style={ui.text}>
-                      {item.name}
-                      {+item.quantity > 1 ? ' × ' + item.quantity : ''}
-                    </Text>
+                    <Text style={ui.text}>{item.name}</Text>
                     <Text style={ui.note}>
                       {warrantyText(item, record.date)}
                     </Text>
                   </View>
-                  {!!item.price && (
-                    <Text style={styles.price}>
-                      {record.currency} {item.price}
-                    </Text>
-                  )}
                 </View>
               ))}
             </Pressable>
@@ -248,5 +241,4 @@ const styles = StyleSheet.create({
     borderColor: '#d5e0da',
     paddingTop: 10,
   },
-  price: { fontWeight: '600', color: green, fontSize: 14, maxWidth: '43%' },
 });

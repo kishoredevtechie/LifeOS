@@ -18,11 +18,6 @@ import com.facebook.react.BaseReactPackage
 import com.facebook.react.bridge.*
 import com.facebook.react.module.model.ReactModuleInfo
 import com.facebook.react.module.model.ReactModuleInfoProvider
-import com.google.android.gms.tasks.Tasks
-import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.TextRecognizer
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.io.File
 import java.io.InputStream
 import java.util.UUID
@@ -198,38 +193,41 @@ class InvoiceFiles(private val context: ReactApplicationContext) : ReactContextB
             }
             val original = File(dir, "original." + ext)
             check(temp.renameTo(original))
-            val pages = Arguments.createArray()
-            val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-            try {
+            val pageCount = try {
                 if (ext == "pdf") {
                     ParcelFileDescriptor.open(original, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
                         PdfRenderer(descriptor).use { document ->
                             require(document.pageCount in 1..10) { INVALID }
-                            val embedded = pdfText(context, original, document.pageCount)
                             for (index in 0 until document.pageCount) {
                                 document.openPage(index).use { page ->
                                     val scale = 1900f / maxOf(page.width, page.height)
                                     val bitmap = Bitmap.createBitmap((page.width * scale).toInt(),
                                         (page.height * scale).toInt(), Bitmap.Config.ARGB_8888)
-                                    bitmap.eraseColor(Color.WHITE)
-                                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                                    pages.pushArray(scan(bitmap, recognizer, File(dir, "$index.jpg"), embedded.getOrNull(index)))
+                                    try {
+                                        bitmap.eraseColor(Color.WHITE)
+                                        page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                                        writePreview(bitmap, File(dir, "$index.jpg"))
+                                    } finally { bitmap.recycle() }
                                 }
                             }
+                            document.pageCount
                         }
                     }
                 } else {
-                    pages.pushArray(scan(photo(original), recognizer, File(dir, "0.jpg")))
+                    val image = photo(original)
+                    try { writePreview(image, File(dir, "0.jpg")) }
+                    finally { image.recycle() }
+                    1
                 }
             } catch (e: Exception) {
                 throw IllegalArgumentException(INVALID, e)
-            } finally { recognizer.close() }
+            }
             return Arguments.createMap().apply {
                 putString("id", dir.name)
                 putString("name", name)
                 putString("ext", ext)
                 putDouble("bytes", original.length().toDouble())
-                putArray("pages", pages)
+                putInt("pageCount", pageCount)
             }
         } catch (e: Exception) {
             dir.deleteRecursively()
@@ -254,23 +252,7 @@ class InvoiceFiles(private val context: ReactApplicationContext) : ReactContextB
             .also { if (it !== image) image.recycle() }
     }
 
-    private fun scan(bitmap: Bitmap, recognizer: TextRecognizer, file: File, embedded: WritableArray? = null): WritableArray {
-        val rows = Arguments.createArray()
-        try {
-            file.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.JPEG, 86, it)) }
-            if (embedded != null) return embedded
-            val input = InputImage.fromBitmap(bitmap, 0)
-            val text = runCatching { Tasks.await(recognizer.process(input)) }.getOrNull()
-            text?.textBlocks?.flatMap { it.lines }?.forEach { line ->
-                val box = line.boundingBox ?: return@forEach
-                rows.pushMap(Arguments.createMap().apply {
-                    putString("text", line.text)
-                    putInt("x", box.left)
-                    putInt("y", box.centerY())
-                    putInt("h", box.height())
-                })
-            }
-        } finally { bitmap.recycle() }
-        return rows
+    private fun writePreview(bitmap: Bitmap, file: File) {
+        file.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.JPEG, 86, it)) }
     }
 }
